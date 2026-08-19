@@ -15,7 +15,7 @@ This application demonstrates a lightweight, consolidated API architecture built
 
 ## 🛠️ API Specification
 
-### Endpoint: `GET /addition`
+### Endpoint: `GET /coreTransactionFlow`
 
 #### Request Headers
 | Header Key | Type | Required | Description |
