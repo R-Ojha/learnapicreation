@@ -1,4 +1,4 @@
-# Enterprise Addition API - MuleSoft Integration & Error Handling Architecture
+# Enterprise Transaction Flow API - MuleSoft Integration & Error Handling Architecture
 
 A production-ready MuleSoft 4 integration service demonstrating end-to-end HTTP request processing, dynamic header-based security and rate-limiting validations, and centralized HTTP error contract mappings.
 
