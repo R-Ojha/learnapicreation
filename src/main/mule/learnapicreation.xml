@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<mule xmlns:validation="http://www.mulesoft.org/schema/mule/validation" xmlns:ee="http://www.mulesoft.org/schema/mule/ee/core"
+	xmlns:http="http://www.mulesoft.org/schema/mule/http"
+	xmlns="http://www.mulesoft.org/schema/mule/core" xmlns:doc="http://www.mulesoft.org/schema/mule/documentation" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd
+http://www.mulesoft.org/schema/mule/http http://www.mulesoft.org/schema/mule/http/current/mule-http.xsd
+http://www.mulesoft.org/schema/mule/ee/core http://www.mulesoft.org/schema/mule/ee/core/current/mule-ee.xsd
+http://www.mulesoft.org/schema/mule/validation http://www.mulesoft.org/schema/mule/validation/current/mule-validation.xsd">
+	<validation:config name="Validation_Config" doc:name="Validation Config" doc:id="0d17468c-590d-41fb-abb7-0989a4117050" />
+	<flow name="additionFlow" doc:id="0f6fe1b1-ef91-42dd-be6c-bc5854b341e2" >
+		<http:listener doc:name="Listener" doc:id="2d2ceffb-19cd-41bb-8be6-7d88041bc1e4" config-ref="HTTP_Listener_config" path="/additionFlow" allowedMethods="GET">
+			<http:response statusCode="#[vars.httpStatus default 200]" />
+			<http:error-response statusCode="#[#[vars.httpStatus default 400] (or #[vars.httpStatus default 500])]" reasonPhrase='#[vars.httpReason default "Bad Request"]' />
+		</http:listener>
+		<validation:is-true doc:name="Validate Request (Auth, Role, Rate)" doc:id="459c849b-6b6d-4551-b7d8-19cf16e3abe7" message="#[if (attributes.headers['maintenance'] == &quot;true&quot;) &quot;maintenance&quot; else if (attributes.headers['authorization'] != &quot;Bearer my-secret-token&quot;) &quot;authorization&quot; else if (attributes.headers['role'] != &quot;admin&quot;) &quot;permission&quot; else if (((attributes.headers['request-count'] default 1) as Number) &gt; 5) &quot;Rate limit&quot; else &quot;general_error&quot;]" config-ref="Validation_Config" expression="#[(attributes.headers['maintenance'] != &quot;true&quot;) and (attributes.headers['authorization'] == &quot;Bearer my-secret-token&quot;) and (attributes.headers['role'] == &quot;admin&quot;) and (((attributes.headers['request-count'] default 1) as Number) &lt;= 5)]" />
+		<logger level="INFO" doc:name="additionFlow Started" doc:id="fc0df3dc-fd9b-4180-90d9-c852ea26975f" message='"Checkpoint1"'/>
+		<ee:transform doc:name="apicreation response" doc:id="fab91b4f-78fd-49d5-975c-c07014acafee" >
+			<ee:message >
+				<ee:set-payload ><![CDATA[%dw 2.0
+output application/json
+var n1 = (attributes.queryParams.num1 default 1) as Number
+var n2 = (attributes.queryParams.num2 default 1) as Number
+---
+if (n2 == 0)
+  100 / 0
+else
+  {
+    "status": "success",
+    "result": n1 + n2
+  }]]></ee:set-payload>
+			</ee:message>
+		</ee:transform>
+		<logger level="INFO" doc:name="additionFlow Ended" doc:id="f0358a87-ee9b-4432-a66e-3910b0fcfcd2" message='"Checkpoint2"'/>
+		<error-handler>
+			<on-error-continue enableNotifications="true" logException="true" doc:name="On Error Continue" doc:id="a99431d2-449f-4cf5-834b-bcd011ba202d">
+				<set-variable value='#[if (error.description contains "maintenance") 503 else if (error.description contains "authorization") 401 else if (error.description contains "permission") 403 else if (error.description contains "Rate limit") 429 else if (error.description contains "division by zero" or error.errorType.namespace == "MULE") 500 else 400]' doc:name="Set Variable" doc:id="1ef3b985-1624-47c1-925b-5fc301f86755" variableName="httpStatus"/>
+				<ee:transform doc:name="Transform Message" doc:id="b249d26b-d050-447f-9678-6054ef68c291" >
+					<ee:message >
+						<ee:set-payload ><![CDATA[%dw 2.0
+output application/json
+
+var code = vars.httpStatus default 500
+var errorDetails = 
+  if (code == 401) { title: "Unauthorized", msg: "Missing or invalid authorization token." }
+  else if (code == 403) { title: "Forbidden", msg: "You do not have permission to access this resource." }
+  else if (code == 429) { title: "Too Many Requests", msg: "Rate limit exceeded. Try again in 60 seconds." }
+  else if (code == 503) { title: "Service Unavailable", msg: "The server is currently undergoing maintenance. Please try again later." }
+  else if (code == 500) { title: "Internal Server Error", msg: "An unexpected internal server error occurred while processing the request." }
+  else { title: "Bad Request", msg: "Missing or invalid query parameters." }
+---
+{
+  "statusCode": code,
+  "error": errorDetails.title,
+  "message": errorDetails.msg
+}]]></ee:set-payload>
+					</ee:message>
+				</ee:transform>
+			</on-error-continue>
+		</error-handler>
+	</flow>
+	<flow name="subtractionFlow" doc:id="e1a3ee21-417b-4754-98ee-7c19bad7e427" >
+		<http:listener doc:name="Listener" doc:id="8bae183f-b8e9-4cac-ac43-5b352fb59320" config-ref="HTTP_Listener_config" path="/subtractionFlow" allowedMethods="GET"/>
+		<logger level="INFO" doc:name="subtractionFlow Started" doc:id="e26895fa-82dc-46c4-a506-93e8473ca56d" message='"Checkpoint1"'/>
+		<ee:transform doc:name="apicreation response" doc:id="1663ce6f-e66b-4367-a807-6220e669b359" >
+			<ee:message >
+				<ee:set-payload ><![CDATA[%dw 2.0 
+output application/json 
+---
+(attributes.queryParams.num1)- (attributes.queryParams.num2)]]></ee:set-payload>
+			</ee:message>
+		</ee:transform>
+		<logger level="INFO" doc:name="subtractionFlow Ended" doc:id="f17b106c-49c8-4d90-b49d-21d6accfa03c" message='"Checkpoint2"'/>
+	</flow>
+	<flow name="multiplicationFlow" doc:id="34053a19-5682-4878-ab69-a125e284de3f" >
+		<http:listener doc:name="Listener" doc:id="690bd98d-1fd4-40a9-92cf-0af0f199dfec" config-ref="HTTP_Listener_config" path="/multiplicationFlow" allowedMethods="GET"/>
+		<logger level="INFO" doc:name="multiplicationFlow Started" doc:id="78f1cb5d-ba7b-4f54-9c32-9933cabb103e" message='"Checkpoint1"'/>
+		<ee:transform doc:name="apicreation response" doc:id="dea6d786-8d1a-4d2f-8b73-c876a436bc85" >
+			<ee:message >
+				<ee:set-payload ><![CDATA[%dw 2.0 
+output application/json 
+---
+(attributes.queryParams.num1)*(attributes.queryParams.num2)]]></ee:set-payload>
+			</ee:message>
+		</ee:transform>
+		<logger level="INFO" doc:name="multiplicationFlow Ended" doc:id="a390b8ad-10e6-4644-94c3-48cb9c412add" message='"Checkpoint2"'/>
+	</flow>
+	<flow name="divisionFlow" doc:id="d0ee2e6e-c1af-4420-b496-8b2a4042fd5e" >
+		<http:listener doc:name="Listener" doc:id="d6805aae-c660-4b99-ba00-7cf0d123181a" config-ref="HTTP_Listener_config" path="/divisionFlow" allowedMethods="GET"/>
+		<logger level="INFO" doc:name="divisionFlow Started" doc:id="f8582d63-516a-4c29-9125-6654bb843e1b" message='"Checkpoint1"'/>
+		<ee:transform doc:name="apicreation response" doc:id="795758a0-0b0c-49a2-8c12-59e32283155a" >
+			<ee:message >
+				<ee:set-payload ><![CDATA[%dw 2.0 
+output application/json 
+---
+(attributes.queryParams.num1)/(attributes.queryParams.num2)]]></ee:set-payload>
+			</ee:message>
+		</ee:transform>
+		<logger level="INFO" doc:name="divisionFlow Ended" doc:id="3628a7ce-8c94-4b85-94cb-f84e19541278" message='"Checkpoint2"'/>
+	</flow>
+</mule>
+
